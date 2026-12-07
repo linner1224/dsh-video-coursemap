@@ -95,6 +95,7 @@ $j = Invoke-RestMethod "https://awesome-dsh-plugin.com/plugins.json"
 | 配置 | 默认 | 说明 |
 | --- | --- | --- |
 | `enabled` | `true` | 总开关 |
+| `autoScan` | `false` | 是否自动轮询前台窗口。**默认关闭**：插件不会自己调用模型，只有会话中手动调用 `course_map_scan` 才产生消耗 |
 | `pollIntervalMs` | `15000` | 轮询间隔（毫秒） |
 | `stablePolls` | `2` | 连续 N 次观察到同一新标题才处理（防标签切换抖动） |
 | `outputDir` | `null` | 输出目录，`null` → `<用户目录>/课程知识地图` |
@@ -108,7 +109,7 @@ $j = Invoke-RestMethod "https://awesome-dsh-plugin.com/plugins.json"
 | 工具 | 作用 |
 | --- | --- |
 | `course_map_status` | 查看 Agent 状态：是否启用、输出目录、已分类学科与视频数、最近观察标题 |
-| `course_map_scan` | 立即执行一次前台窗口观察与知识地图生成（可传 `title` 直接指定视频标题，便于测试） |
+| `course_map_scan` | 立即执行一次前台窗口观察与知识地图生成（可传 `title` 直接指定视频标题）。已处理过的标题默认跳过，需要重做请传 `force: true` |
 
 ## 技术要点 / 坑
 
@@ -117,6 +118,8 @@ $j = Invoke-RestMethod "https://awesome-dsh-plugin.com/plugins.json"
 - 评论匿名接口封顶 3 条（`sort=2` 热评、`ps` 上限 20）；AI 总结接口 `/x/web-interface/view/conclusion/get` 返回 `-403` 需登录，不可用。
 - 多数 B 站视频无机器字幕（`subtitle` 为空），字幕是尽力抓取、失败静默降级。
 - 前台窗口必须是浏览器/视频客户端才能识别；后台播放（窗口不在前台）属预期限制。
+- **Word 转换失败不得阻塞记账**：生成成功但 `md2docx` 抛错时，标题仍必须写入 `seen`（失败最多重试 3 次）。否则轮询会把同一次模型调用无限重跑——历史事故：每 30 秒 2 次调用，一夜间约 95 次请求且不产生任何会话记录。
+- **Windows 上 PATH 常常没有 python**：探测解释器必须用 `-c "import docx"` 验证；只看 `--version` 时 `spawnSync` 返回 `status=null` 且不抛错，会静默退化成字符串 `python`，随后所有转换失败。
 
 ## 目录
 
